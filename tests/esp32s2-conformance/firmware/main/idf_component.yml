@@ -1,0 +1,5 @@
+# Copyright (c) 2026 Gauthier Jolly <contact@gjolly.fr>
+
+dependencies:
+  espressif/esp_tinyusb: "^1"
+  idf: "^5.0"
