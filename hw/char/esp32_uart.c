@@ -58,7 +58,7 @@ void esp32_uart_update_irq(ESP32UARTState *s)
 
 void esp32_uart_set_rx_timeout(ESP32UARTState *s)
 {
-    if (s->rx_tout_ena) {
+    if (s->rx_tout_ena && s->baud_rate > 0) {
         int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
         int64_t tout_ns = s->rx_tout_thres * NANOSECONDS_PER_SECOND / s->baud_rate;
         int64_t rx_timeout_ns = now + tout_ns;
@@ -307,7 +307,7 @@ static void uart_receive(void *opaque, const uint8_t *buf, int size)
      * would allow. Without rx-overflow, delay every UART_FIFO_LENGTH bytes. With it,
      * take nothing more until these bytes would have finished arriving.
      */
-    if (s->rx_overflow || s->rx_cnt == UART_FIFO_LENGTH) {
+    if ((s->rx_overflow || s->rx_cnt == UART_FIFO_LENGTH) && s->baud_rate > 0) {
         s->throttle_rx = true;
         const int bits_per_symbol = 10;
         int symbols = s->rx_overflow ? size : UART_FIFO_LENGTH;
