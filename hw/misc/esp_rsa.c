@@ -415,6 +415,12 @@ static void esp_rsa_reset_hold(Object *obj, ResetType type)
 
     esp_rsa_clean_mem(s);
 
+    s->mprime_reg = 0;
+    s->mode_reg = 0;
+    s->const_time_reg = 1;
+    s->search_ena_reg = 0;
+    s->search_pos_reg = 0;
+
     /* Clear any spurious interrupt */
     s->int_ena = 0;
     qemu_irq_lower(s->irq);

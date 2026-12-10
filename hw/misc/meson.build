@@ -332,6 +332,10 @@ if gcrypt.found()
     'esp_ecc.c',
     'esp_ecdsa.c',
   ))
+  system_ss.add(when: [gcrypt, 'CONFIG_XTENSA_ESP32S2'], if_true: files(
+    'esp_rsa.c',
+    'esp32s2_rsa.c',
+  ))
   system_ss.add(when: [gcrypt, 'CONFIG_XTENSA_ESP32S3'], if_true: files(
     'esp_aes.c',
     'esp32s3_aes.c',

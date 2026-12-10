@@ -57,6 +57,7 @@
 #include "hw/dma/esp32s2_crypto_dma.h"
 #include "hw/misc/esp32s2_aes.h"
 #include "hw/misc/esp32s3_sha.h"
+#include "hw/misc/esp32s2_rsa.h"
 #include "hw/misc/esp32s2_hmac.h"
 #include "hw/xtensa/esp32s2_intc.h"
 #include "hw/ssi/esp32s2_spi.h"
@@ -136,6 +137,7 @@ typedef struct Esp32s2SocState {
     ESP32S2CryptoDmaState crypto_dma;
     ESP32S2AesState aes;
     ESP32S3ShaState sha;
+    ESP32S2RsaState rsa;
     ESP32S2HmacState hmac;
 
     Esp32s2RtcCntlState rtc_cntl;
@@ -519,6 +521,19 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
                            qdev_get_gpio_in(intmatrix_dev, ESP32S2_ETS_SHA_INTR_SOURCE));
     }
 
+    /* RSA accelerator (0x6003C000 / 0x3F43C000) */
+    {
+        qdev_realize(DEVICE(&s->rsa), &s->periph_bus, &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->rsa), 0);
+        memory_region_add_subregion(&s->periph_mem, 0x3c000, mr);
+        MemoryRegion *rsa_ahb = g_new(MemoryRegion, 1);
+        memory_region_init_alias(rsa_ahb, OBJECT(s), "esp32s2.rsa-ahb",
+                                 mr, 0, memory_region_size(mr));
+        memory_region_add_subregion_overlap(sys_mem, 0x3f43c000, rsa_ahb, 0);
+        sysbus_connect_irq(SYS_BUS_DEVICE(&s->rsa), 0,
+                           qdev_get_gpio_in(intmatrix_dev, ESP32S2_ETS_RSA_INTR_SOURCE));
+    }
+
     /* HMAC accelerator (0x6003E000 / 0x3F43E000) */
     {
         s->hmac.parent.efuse = ESP_EFUSE(&s->efuse);
@@ -650,6 +665,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "crypto_dma", &s->crypto_dma, TYPE_ESP32S2_CRYPTO_DMA);
     object_initialize_child(obj, "aes", &s->aes, TYPE_ESP32S2_AES);
     object_initialize_child(obj, "sha", &s->sha, TYPE_ESP32S3_SHA);
+    object_initialize_child(obj, "rsa", &s->rsa, TYPE_ESP32S2_RSA);
     object_initialize_child(obj, "hmac", &s->hmac, TYPE_ESP32S2_HMAC);
     object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);
