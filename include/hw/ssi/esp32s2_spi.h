@@ -16,6 +16,7 @@
 #include "hw/qdev-core.h"
 /* Same register layout as the ESP32-S3 SPI_MEM (SPI0/SPI1) block */
 #include "hw/ssi/esp32s3_spi.h"
+#include "hw/misc/esp32s2_xts_aes.h"
 
 #define TYPE_ESP32S2_SPI "ssi.esp32s2.spi"
 #define ESP32S2_SPI(obj) OBJECT_CHECK(ESP32S2SpiState, (obj), TYPE_ESP32S2_SPI)
@@ -49,4 +50,5 @@ typedef struct ESP32S2SpiState {
     uint32_t mem_sus_st;
     uint32_t date;
     uint32_t data_reg[ESP32S2_SPI_BUF_WORDS];
+    ESP32S2XtsAesState *xts_aes;
 } ESP32S2SpiState;

@@ -167,6 +167,13 @@ static void esp32s2_mmu_load_page(ESP32S2CacheState *s, hwaddr phys)
         error_report("[EXTMEM] failed to read flash page at 0x%08x",
                      (uint32_t) phys);
     }
+    if (s->xts_aes != NULL) {
+        ESP32S2XtsAesClass *xts_aes_class = ESP32S2_XTS_AES_GET_CLASS(s->xts_aes);
+        if (xts_aes_class->is_flash_enc_enabled(s->xts_aes)) {
+            xts_aes_class->decrypt(s->xts_aes, (uint32_t) phys, page,
+                                   ESP32S2_PAGE_SIZE);
+        }
+    }
     memcpy(mirror + phys, page, len);
 }
 
@@ -282,15 +289,18 @@ static void esp32s2_extmem_write(void *opaque, hwaddr addr, uint64_t value,
         }
         v &= ~R_EXTMEM_PRO_DCACHE_CTRL_PRO_DCACHE_AUTOLOAD_DONE_MASK;
         break;
-    case A_EXTMEM_PRO_ICACHE_CTRL:
+    case A_EXTMEM_PRO_ICACHE_CTRL: {
+        bool was_enabled = s->icache_enable;
         s->icache_enable = FIELD_EX32(v, EXTMEM_PRO_ICACHE_CTRL,
                                       PRO_ICACHE_ENABLE);
-        if (FIELD_EX32(v, EXTMEM_PRO_ICACHE_CTRL, PRO_ICACHE_INVALIDATE_ENA)) {
+        if ((!was_enabled && s->icache_enable) ||
+            FIELD_EX32(v, EXTMEM_PRO_ICACHE_CTRL, PRO_ICACHE_INVALIDATE_ENA)) {
             esp32s2_mmu_reload(s, true);
             v &= ~R_EXTMEM_PRO_ICACHE_CTRL_PRO_ICACHE_INVALIDATE_ENA_MASK;
         }
         v &= ~R_EXTMEM_PRO_ICACHE_CTRL_PRO_ICACHE_AUTOLOAD_DONE_MASK;
         break;
+    }
     case A_EXTMEM_PRO_ICACHE_AUTOLOAD_CFG:
     case A_EXTMEM_PRO_DCACHE_AUTOLOAD_CFG:
         /* Starting autoload completes at once */

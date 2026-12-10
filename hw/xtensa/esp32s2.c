@@ -56,6 +56,7 @@
 #include "hw/misc/esp32s3_rng.h"
 #include "hw/dma/esp32s2_crypto_dma.h"
 #include "hw/misc/esp32s2_aes.h"
+#include "hw/misc/esp32s2_xts_aes.h"
 #include "hw/misc/esp32s3_sha.h"
 #include "hw/misc/esp32s2_rsa.h"
 #include "hw/misc/esp32s2_hmac.h"
@@ -136,6 +137,7 @@ typedef struct Esp32s2SocState {
     Esp32s3RngState rng;
     ESP32S2CryptoDmaState crypto_dma;
     ESP32S2AesState aes;
+    ESP32S2XtsAesState xts_aes;
     ESP32S3ShaState sha;
     ESP32S2RsaState rsa;
     ESP32S2HmacState hmac;
@@ -395,6 +397,7 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
      * attached below, after the cache device exists.
      */
     {
+        s->cache.xts_aes = &s->xts_aes;
         sysbus_realize(SYS_BUS_DEVICE(&s->cache), &error_fatal);
         for (int i = 0; i < ESP32S2_CPU_INTR_COUNT; i++) {
             sysbus_connect_irq(SYS_BUS_DEVICE(&s->cache), i,
@@ -441,6 +444,7 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
      * zeros and the ROM rejected the flash image header.
      */
     {
+        s->spi1.xts_aes = &s->xts_aes;
         sysbus_realize(SYS_BUS_DEVICE(&s->spi1), &error_fatal);
         MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->spi1), 0);
         memory_region_add_subregion_overlap(sys_mem, DR_REG_SPI1_BASE, mr, 0);
@@ -502,6 +506,20 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
         memory_region_add_subregion_overlap(sys_mem, 0x3f43a000, aes_ahb, 0);
         sysbus_connect_irq(SYS_BUS_DEVICE(&s->aes), 0,
                            qdev_get_gpio_in(intmatrix_dev, ESP32S2_ETS_AES_INTR_SOURCE));
+    }
+
+    /* XTS-AES External Memory Encryption (DR_REG_AES_BASE + 0x100: 0x6003A100 / 0x3F43A100) */
+    {
+        s->xts_aes.efuse = ESP_EFUSE(&s->efuse);
+        s->xts_aes.cache = &s->cache;
+        s->xts_aes.gpio = &s->gpio;
+        qdev_realize(DEVICE(&s->xts_aes), &s->periph_bus, &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->xts_aes), 0);
+        memory_region_add_subregion(&s->periph_mem, 0x3a100, mr);
+        MemoryRegion *xts_ahb = g_new(MemoryRegion, 1);
+        memory_region_init_alias(xts_ahb, OBJECT(s), "esp32s2.xts-aes-ahb",
+                                 mr, 0, ESP32S2_XTS_AES_REGS_SIZE);
+        memory_region_add_subregion_overlap(sys_mem, 0x3f43a100, xts_ahb, 0);
     }
 
     /*
@@ -664,6 +682,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "rng", &s->rng, TYPE_ESP32S3_RNG);
     object_initialize_child(obj, "crypto_dma", &s->crypto_dma, TYPE_ESP32S2_CRYPTO_DMA);
     object_initialize_child(obj, "aes", &s->aes, TYPE_ESP32S2_AES);
+    object_initialize_child(obj, "xts_aes", &s->xts_aes, TYPE_ESP32S2_XTS_AES);
     object_initialize_child(obj, "sha", &s->sha, TYPE_ESP32S3_SHA);
     object_initialize_child(obj, "rsa", &s->rsa, TYPE_ESP32S2_RSA);
     object_initialize_child(obj, "hmac", &s->hmac, TYPE_ESP32S2_HMAC);

@@ -145,6 +145,26 @@ static void esp32s2_spi_transaction(ESP32S2SpiState *s, uint8_t cmd,
                                    const uint8_t *tx, int tx_bytes,
                                    uint8_t *rx, int rx_bytes)
 {
+    uint32_t xts_data[ESP32S2_SPI_BUF_WORDS];
+    uint32_t xts_addr_val = 0;
+    uint32_t xts_addr_bytes = 0;
+    uint32_t xts_tx_bytes = 0;
+    uint8_t xts_addr_buf[4] = { 0 };
+
+    if (s->xts_aes != NULL && cmd == CMD_PP) {
+        ESP32S2XtsAesClass *xts_aes_class = ESP32S2_XTS_AES_GET_CLASS(s->xts_aes);
+        if (xts_aes_class->is_manual_enc_enabled(s->xts_aes) &&
+            xts_aes_class->is_ciphertext_spi_visible(s->xts_aes)) {
+            xts_aes_class->read_ciphertext(s->xts_aes, xts_data, &xts_tx_bytes,
+                                           &xts_addr_val, &xts_addr_bytes);
+            memcpy(xts_addr_buf, &xts_addr_val, sizeof(xts_addr_buf));
+            addr = xts_addr_buf;
+            addr_bytes = xts_addr_bytes;
+            tx = (const uint8_t *)xts_data;
+            tx_bytes = xts_tx_bytes;
+        }
+    }
+
     esp32s2_spi_cs_set(s, 0);
     esp32s2_spi_txrx(s, &cmd, 1, NULL, 0);
     if (addr_bytes > 0) {

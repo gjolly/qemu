@@ -30,6 +30,12 @@ static uint32_t esp32s2_efuse_get_dis_download_man_encrypt(ESPEfuseState *s)
             ESP32S2_EFUSE_DIS_DOWNLOAD_MANUAL_ENCRYPT_BIT) != 0;
 }
 
+static uint32_t esp32s2_efuse_get_spi_boot_crypt_cnt(ESPEfuseState *s)
+{
+    return FIELD_EX32(s->efuses.blocks.rd_repeat_data1,
+                      EFUSE_RD_REPEAT_DATA1, SPI_BOOT_CRYPT_CNT);
+}
+
 static void esp32s2_efuse_get_block0_protected_mask(uint32_t wr_dis,
                                                     uint32_t *block0_mask)
 {
@@ -98,6 +104,7 @@ static void esp32s2_efuse_class_init(ObjectClass *klass, void *data)
     device_class_set_parent_realize(dc, esp32s2_efuse_realize,
                                     &esp32s2_efuse->parent_realize);
     esp_efuse->get_dis_download_man_encrypt = esp32s2_efuse_get_dis_download_man_encrypt;
+    esp_efuse->get_spi_boot_crypt_cnt = esp32s2_efuse_get_spi_boot_crypt_cnt;
     esp_efuse->get_block0_protected_mask = esp32s2_efuse_get_block0_protected_mask;
 }
 

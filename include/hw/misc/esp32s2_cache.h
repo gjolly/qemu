@@ -14,6 +14,7 @@
 #include "hw/registerfields.h"
 #include "hw/misc/ssi_psram.h"
 #include "hw/misc/esp32s2_reg.h"
+#include "hw/misc/esp32s2_xts_aes.h"
 
 #define TYPE_ESP32S2_CACHE "esp32s2.cache"
 #define TYPE_ESP32S2_MMU   "esp32s2.cache.mmu"
@@ -123,6 +124,7 @@ REG32(DPORT_CPU_INTR_FROM_CPU_0, 0x058)
 REG32(DPORT_CPU_INTR_FROM_CPU_1, 0x05C)
 REG32(DPORT_CPU_INTR_FROM_CPU_2, 0x060)
 REG32(DPORT_CPU_INTR_FROM_CPU_3, 0x064)
+REG32(DPORT_EXTERNAL_DEVICE_ENCRYPT_DECRYPT_CONTROL, 0x074)
 REG32(DPORT_SYSCLK_CONF, 0x08C)
 
 #define ESP32S2_CPU_INTR_COUNT 4
@@ -143,6 +145,7 @@ struct ESP32S2CacheState {
 
     BlockBackend *flash_blk;
     SsiPsramState *psram;
+    ESP32S2XtsAesState *xts_aes;
 
     bool icache_enable;
     bool dcache_enable;
@@ -167,3 +170,8 @@ struct ESP32S2CacheState {
     /* EXTMEM: cache control and the MMU tables; 0x1000..0x1800 is registers */
     uint32_t extmem_regs[ESP32S2_EXTMEM_IO_SIZE / sizeof(uint32_t)];
 };
+
+static inline uint32_t esp32s2_cache_get_ext_dev_enc_dec_ctrl(ESP32S2CacheState *s)
+{
+    return s->regs[A_DPORT_EXTERNAL_DEVICE_ENCRYPT_DECRYPT_CONTROL / sizeof(uint32_t)];
+}
