@@ -11,6 +11,7 @@ xtensa_ss.add(when: 'CONFIG_XTENSA_ESP32', if_true: files('esp32.c', 'esp32_intc
 xtensa_ss.add(when: 'CONFIG_XTENSA_ESP32S2', if_true: files(
   'esp32s3_intc.c',
   'esp32s2_intc.c',
+  'esp32s2.c',
 ))
 xtensa_ss.add(when: 'CONFIG_XTENSA_ESP32S3', if_true: files(
   'esp32s3_clk.c',
