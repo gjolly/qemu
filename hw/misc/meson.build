@@ -257,6 +257,7 @@ system_ss.add(when: 'CONFIG_RISCV_ESP32H2', if_true: files(
 ))
 
 system_ss.add(when: 'CONFIG_XTENSA_ESP32S2', if_true: files(
+  'esp32s2_cache.c',
   'esp32s2_rtc_cntl.c',
 ))
 
