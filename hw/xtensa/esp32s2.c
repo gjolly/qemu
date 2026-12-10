@@ -54,6 +54,7 @@
 #include "hw/misc/esp32s2_cache.h"
 #include "hw/nvram/esp32s2_efuse.h"
 #include "hw/misc/esp32s3_rng.h"
+#include "hw/misc/esp32s3_sha.h"
 #include "hw/xtensa/esp32s2_intc.h"
 #include "hw/ssi/esp32s2_spi.h"
 #include "hw/char/esp32s2_uart.h"
@@ -127,6 +128,7 @@ typedef struct Esp32s2SocState {
     ESP32S2UARTState uart[ESP32S2_UART_COUNT];
     ESP32S2GPIOState gpio;
     Esp32s3RngState rng;
+    ESP32S3ShaState sha;
 
     Esp32s2RtcCntlState rtc_cntl;
     BusState rtc_bus;
@@ -463,6 +465,22 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
         esp32s2_soc_add_periph_device(sys_mem, &s->rng, 0x60035110);
     }
 
+    /*
+     * S2 and S3 share the SHA register layout (PIO + DMA).
+     * Map both the 0x6003B000 peripheral window and its 0x3F43B000 AHB alias.
+     */
+    {
+        qdev_realize(DEVICE(&s->sha), &s->periph_bus, &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->sha), 0);
+        memory_region_add_subregion(&s->periph_mem, 0x3b000, mr);
+        MemoryRegion *sha_ahb = g_new(MemoryRegion, 1);
+        memory_region_init_alias(sha_ahb, OBJECT(s), "esp32s2.sha-ahb",
+                                 mr, 0, ESP_SHA_REGS_SIZE);
+        memory_region_add_subregion_overlap(sys_mem, 0x3f43b000, sha_ahb, 0);
+        sysbus_connect_irq(SYS_BUS_DEVICE(&s->sha), 0,
+                           qdev_get_gpio_in(intmatrix_dev, ESP32S2_ETS_SHA_INTR_SOURCE));
+    }
+
     /* Timer groups */
     {
         const hwaddr bases[] = { DR_REG_TIMERGROUP0_BASE, DR_REG_TIMERGROUP1_BASE };
@@ -549,6 +567,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "efuse", &s->efuse, TYPE_ESP32S2_EFUSE);
     object_initialize_child(obj, "gpio", &s->gpio, TYPE_ESP32S2_GPIO);
     object_initialize_child(obj, "rng", &s->rng, TYPE_ESP32S3_RNG);
+    object_initialize_child(obj, "sha", &s->sha, TYPE_ESP32S3_SHA);
     object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);
 

@@ -105,6 +105,11 @@ static void esp_sha_continue_hash(ESPShaState *s, uint32_t mode, uint32_t *messa
 
 static void esp_sha_continue_dma(ESPShaState *s)
 {
+    if (s->gdma == NULL) {
+        qemu_log_mask(LOG_UNIMP, "[SHA] DMA requested without a GDMA controller\n");
+        return;
+    }
+
     assert(s->mode <= ESP_SHA_512_t_MODE);
     ESPHashAlg alg = esp_sha_algs[s->mode];
     uint32_t gdma_out_idx = 0;
@@ -325,20 +330,12 @@ static void esp_sha_reset_hold(Object *obj, ResetType type)
     memset(s->hash, 0, 8 * sizeof(uint32_t));
     memset(s->message, 0, ESP_SHA_MAX_MESSAGE_WORDS * sizeof(uint32_t));
 
+    s->mode = 0;
+    s->t = 0;
+    s->t_len = 0;
     s->block = 0;
     s->int_ena = 0;
     qemu_irq_lower(s->irq);
-}
-
-
-static void esp_sha_realize(DeviceState *dev, Error **errp)
-{
-    ESPShaState *s = ESP_SHA(dev);
-
-    /* Make sure GDMA was set of issue an error */
-    if (s->gdma == NULL) {
-        error_report("[SHA] GDMA controller must be set!");
-    }
 }
 
 
@@ -356,11 +353,9 @@ static void esp_sha_init(Object *obj)
 
 static void esp_sha_class_init(ObjectClass *klass, void *data)
 {
-    DeviceClass *dc = DEVICE_CLASS(klass);
     ESPShaClass* esp_sha = ESP_SHA_CLASS(klass);
     ResettableClass *rc = RESETTABLE_CLASS(klass);
 
-    dc->realize = esp_sha_realize;
     rc->phases.hold = esp_sha_reset_hold;
 
     esp_sha->sha_start = esp_sha_start;

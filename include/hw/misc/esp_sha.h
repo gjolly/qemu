@@ -109,7 +109,7 @@ typedef struct ESPShaState {
     bool int_ena;
     qemu_irq irq;
 
-    /* Public: must be set before realizing instance*/
+    /* Public: optional for programmed-I/O-only users; set before realize. */
     ESPGdmaState *gdma;
 } ESPShaState;
 
