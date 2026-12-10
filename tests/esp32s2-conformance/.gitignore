@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Gauthier Jolly <contact@gjolly.fr>
+
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/dependencies.lock
+__pycache__/
