@@ -1,0 +1,97 @@
+# Copyright (c) 2026 Gauthier Jolly <contact@gjolly.fr>
+
+name: esp32s2-conformance
+
+on:
+  push:
+    branches: [esp-develop]
+  pull_request:
+
+jobs:
+  esp32s2-conformance:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout QEMU
+        uses: actions/checkout@v4
+
+      - name: Install QEMU build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ninja-build meson pkg-config python3 python3-venv \
+            libglib2.0-dev libpixman-1-dev libgcrypt20-dev zlib1g-dev \
+            libslirp-dev flex bison
+
+      - name: Build qemu-system-xtensa and esp-qtest
+        run: |
+          mkdir -p build
+          cd build
+          ../configure --target-list=xtensa-softmmu --disable-fdt --disable-docs
+          ninja -j"$(nproc)" qemu-system-xtensa tests/qtest/esp/esp-qtest
+
+      - name: Run ESP32-S2 qtest suite
+        run: |
+          export QTEST_QEMU_BINARY="$PWD/build/qemu-system-xtensa"
+          for t in \
+            /xtensa/esp/usb/esp32s2/dwc2-usbip \
+            /xtensa/esp/gpio/esp32s2/boot-button-runtime \
+            /xtensa/esp/gpio/esp32s2/boot-button-strap-reset \
+            /xtensa/esp/systimer/esp32s2/snapshot \
+            /xtensa/esp/cache/esp32s2/flash-mmu \
+            /xtensa/esp/cache/esp32s2/from-cpu-intr \
+            /xtensa/esp/cache/esp32s2/cpu-clock-conf \
+            /xtensa/esp/aes/esp32s2/aes128-pio \
+            /xtensa/esp/aes/esp32s2/aes128-crypto-dma \
+            /xtensa/esp/xts-aes/esp32s2/xts128-manual-and-cache \
+            /xtensa/esp/xts-aes/esp32s2/xts256-rd-dis-and-cache \
+            /xtensa/esp/xts-aes/esp32s2/download-mode-disable \
+            /xtensa/esp/efuse/esp32s2/program-sticky-rd-dis \
+            /xtensa/esp/efuse/esp32s2/wr-dis \
+            /xtensa/esp/efuse/esp32s2/timing-and-irq \
+            /xtensa/esp/efuse/esp32s2/backing-file-persistence \
+            /xtensa/esp/efuse/esp32s2/secure-boot-fields \
+            /xtensa/esp/hmac/esp32s2/date-and-purpose-error \
+            /xtensa/esp/hmac/esp32s2/vectors-and-rd-dis \
+            /xtensa/esp/hmac/esp32s2/subword-access \
+            /xtensa/esp/rsa/esp32s2/regs-and-alias \
+            /xtensa/esp/rsa/esp32s2/modexp-3072 \
+            /xtensa/esp/rsa/esp32s2/modmult-mult-and-irq \
+            /xtensa/esp/rng/esp32s2/wdev-register \
+            /xtensa/esp/sha/esp32s2/sha256-pio \
+            /xtensa/esp/timg/esp32s2/calibration \
+            /xtensa/esp/timg/esp32s2/uart-and-irq-sources \
+            /xtensa/esp/timg/esp32s2/periph-reset-defaults; do
+            ./build/tests/qtest/esp/esp-qtest -p "$t"
+          done
+
+      - name: Build ESP-IDF v5.5 conformance firmware
+        run: |
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work/tests/esp32s2-conformance/firmware \
+            espressif/idf:v5.5 \
+            bash -c '
+              set -euo pipefail
+              idf.py -B /work/build-conformance-fw set-target esp32s2
+              idf.py -B /work/build-conformance-fw build
+              esptool.py --chip esp32s2 merge_bin --fill-flash-size 4MB \
+                -o /work/build-conformance-fw/conformance-4mb.bin \
+                --flash_mode dio --flash_freq 40m --flash_size 4MB \
+                0x1000 /work/build-conformance-fw/bootloader/bootloader.bin \
+                0x8000 /work/build-conformance-fw/partition_table/partition-table.bin \
+                0xf000 /work/build-conformance-fw/ota_data_initial.bin \
+                0x20000 /work/build-conformance-fw/esp32s2_conformance.bin
+            '
+
+      - name: Install esptool and espefuse for host conformance runner
+        run: |
+          python3 -m venv .venv-conformance
+          .venv-conformance/bin/pip install --no-cache-dir 'esptool<5'
+
+      - name: Run ESP-IDF conformance suite against qemu-system-xtensa
+        run: |
+          export PATH="$PWD/.venv-conformance/bin:$PATH"
+          .venv-conformance/bin/python \
+            tests/esp32s2-conformance/run_conformance.py \
+            --qemu "$PWD/build/qemu-system-xtensa" \
+            --flash-image "$PWD/build-conformance-fw/conformance-4mb.bin"
