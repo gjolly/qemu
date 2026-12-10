@@ -57,6 +57,7 @@
 #include "hw/dma/esp32s2_crypto_dma.h"
 #include "hw/misc/esp32s2_aes.h"
 #include "hw/misc/esp32s3_sha.h"
+#include "hw/misc/esp32s2_hmac.h"
 #include "hw/xtensa/esp32s2_intc.h"
 #include "hw/ssi/esp32s2_spi.h"
 #include "hw/char/esp32s2_uart.h"
@@ -135,6 +136,7 @@ typedef struct Esp32s2SocState {
     ESP32S2CryptoDmaState crypto_dma;
     ESP32S2AesState aes;
     ESP32S3ShaState sha;
+    ESP32S2HmacState hmac;
 
     Esp32s2RtcCntlState rtc_cntl;
     BusState rtc_bus;
@@ -517,6 +519,18 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
                            qdev_get_gpio_in(intmatrix_dev, ESP32S2_ETS_SHA_INTR_SOURCE));
     }
 
+    /* HMAC accelerator (0x6003E000 / 0x3F43E000) */
+    {
+        s->hmac.parent.efuse = ESP_EFUSE(&s->efuse);
+        qdev_realize(DEVICE(&s->hmac), &s->periph_bus, &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->hmac), 0);
+        memory_region_add_subregion(&s->periph_mem, 0x3e000, mr);
+        MemoryRegion *hmac_ahb = g_new(MemoryRegion, 1);
+        memory_region_init_alias(hmac_ahb, OBJECT(s), "esp32s2.hmac-ahb",
+                                 mr, 0, ESP_HMAC_REGS_SIZE);
+        memory_region_add_subregion_overlap(sys_mem, 0x3f43e000, hmac_ahb, 0);
+    }
+
     /* Timer groups */
     {
         const hwaddr bases[] = { DR_REG_TIMERGROUP0_BASE, DR_REG_TIMERGROUP1_BASE };
@@ -636,6 +650,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "crypto_dma", &s->crypto_dma, TYPE_ESP32S2_CRYPTO_DMA);
     object_initialize_child(obj, "aes", &s->aes, TYPE_ESP32S2_AES);
     object_initialize_child(obj, "sha", &s->sha, TYPE_ESP32S3_SHA);
+    object_initialize_child(obj, "hmac", &s->hmac, TYPE_ESP32S2_HMAC);
     object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "systimer", &s->systimer, TYPE_ESP32S2_SYSTIMER);

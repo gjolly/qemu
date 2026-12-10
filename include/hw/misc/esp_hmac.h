@@ -22,7 +22,7 @@
 #define ESP_HMAC_GET_CLASS(obj) OBJECT_GET_CLASS(ESPHmacClass, obj, TYPE_ESP_HMAC)
 #define ESP_HMAC_CLASS(klass) OBJECT_CLASS_CHECK(ESPHmacClass, klass, TYPE_ESP_HMAC)
 
-#define ESP_HMAC_REGS_SIZE (0xFF)
+#define ESP_HMAC_REGS_SIZE (0x200)
 
 #define ESP_HMAC_WR_MESSAGE_REG_CNT 16
 #define ESP_HMAC_RD_RESULT_REG_CNT  8
@@ -51,6 +51,7 @@ typedef struct ESPHmacState {
     uint32_t efuse_block_num;
     uint32_t efuse_key_purpose;
     uint32_t message_write_complete;
+    uint64_t block_count;
     uint32_t result[ESP_HMAC_RD_RESULT_REG_CNT];
     ESPEfuseState *efuse;
 } ESPHmacState;

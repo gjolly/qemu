@@ -261,6 +261,8 @@ system_ss.add(when: 'CONFIG_XTENSA_ESP32S2', if_true: files(
   'esp32s2_rtc_cntl.c',
   'esp_aes.c',
   'esp32s2_aes.c',
+  'esp_hmac.c',
+  'esp32s2_hmac.c',
 ))
 
 system_ss.add(when: 'CONFIG_XTENSA_ESP32S3', if_true: files(
