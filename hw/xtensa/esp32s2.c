@@ -53,6 +53,7 @@
 #include "hw/misc/esp32s2_rtc_cntl.h"
 #include "hw/misc/esp32s2_cache.h"
 #include "hw/nvram/esp32s2_efuse.h"
+#include "hw/misc/esp32s3_rng.h"
 #include "hw/xtensa/esp32s2_intc.h"
 #include "hw/ssi/esp32s2_spi.h"
 #include "hw/char/esp32s2_uart.h"
@@ -125,6 +126,7 @@ typedef struct Esp32s2SocState {
     Esp32s2IntMatrixState intmatrix;
     ESP32S2UARTState uart[ESP32S2_UART_COUNT];
     ESP32S2GPIOState gpio;
+    Esp32s3RngState rng;
 
     Esp32s2RtcCntlState rtc_cntl;
     BusState rtc_bus;
@@ -454,6 +456,13 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
                                             ESP32S2_ETS_GPIO_INTR_SOURCE));
     }
 
+    /* RNG */
+    {
+        qdev_realize(DEVICE(&s->rng), &s->periph_bus, &error_fatal);
+        /* S2 WDEV_RND_REG differs from the S3's 0x6003507c. */
+        esp32s2_soc_add_periph_device(sys_mem, &s->rng, 0x60035110);
+    }
+
     /* Timer groups */
     {
         const hwaddr bases[] = { DR_REG_TIMERGROUP0_BASE, DR_REG_TIMERGROUP1_BASE };
@@ -539,6 +548,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "spi1", &s->spi1, TYPE_ESP32S2_SPI);
     object_initialize_child(obj, "efuse", &s->efuse, TYPE_ESP32S2_EFUSE);
     object_initialize_child(obj, "gpio", &s->gpio, TYPE_ESP32S2_GPIO);
+    object_initialize_child(obj, "rng", &s->rng, TYPE_ESP32S3_RNG);
     object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);
 
