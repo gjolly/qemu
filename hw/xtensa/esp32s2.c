@@ -61,6 +61,7 @@
 #include "hw/gpio/esp32s2_gpio.h"
 #include "hw/timer/esp32s3_timg.h"
 #include "hw/timer/esp32s2_systimer.h"
+#include "hw/usb/esp32s2_usb_otg.h"
 
 #include "cpu_esp32s3.h"
 
@@ -145,6 +146,7 @@ typedef struct Esp32s2SocState {
     ESP32S2EfuseState efuse;
     ESP32S3TimgState timg[2];
     ESP32S2SysTimerState systimer;
+    ESP32S2UsbOtgState usb_otg;
 
     uint32_t requested_reset;
     bool cpu_stall_level;
@@ -516,6 +518,24 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
         }
     }
 
+    /* Native USB OTG (DWC2 device mode at 0x60080000) + USB_WRAP (0x3F439000 / 0x60039000) */
+    {
+        sysbus_realize(SYS_BUS_DEVICE(&s->usb_otg), &error_fatal);
+        MemoryRegion *otg_mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->usb_otg), 0);
+        memory_region_add_subregion_overlap(&s->periph_mem, 0x80000, otg_mr, 1);
+
+        MemoryRegion *wrap_mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->usb_otg), 1);
+        memory_region_add_subregion_overlap(sys_mem, ESP32S2_USB_WRAP_BASE, wrap_mr, 0);
+        MemoryRegion *wrap_periph = g_new(MemoryRegion, 1);
+        memory_region_init_alias(wrap_periph, OBJECT(s), "esp32s2.usb-wrap-periph",
+                                 wrap_mr, 0, ESP32S2_USB_WRAP_SIZE);
+        memory_region_add_subregion_overlap(&s->periph_mem, 0x39000, wrap_periph, 1);
+
+        sysbus_connect_irq(SYS_BUS_DEVICE(&s->usb_otg), 0,
+                           qdev_get_gpio_in(intmatrix_dev,
+                                            ESP32S2_ETS_USB_INTR_SOURCE));
+    }
+
     /* Unimplemented peripherals: they log their first access. */
     create_unimplemented_device("esp32s2.iomux", DR_REG_IO_MUX_BASE, 0x1000);
     create_unimplemented_device("esp32s2.rtcio", DR_REG_RTCIO_BASE, 0x400);
@@ -585,6 +605,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "systimer", &s->systimer, TYPE_ESP32S2_SYSTIMER);
+    object_initialize_child(obj, "usb-otg", &s->usb_otg, TYPE_ESP32S2_USB_OTG);
 
     qdev_init_gpio_in_named(DEVICE(s), esp32s2_dig_reset, ESP32S3_RTC_DIG_RESET_GPIO, 1);
     qdev_init_gpio_in_named(DEVICE(s), esp32s2_cpu_reset, ESP32S3_RTC_CPU_RESET_GPIO, 1);
