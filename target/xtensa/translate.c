@@ -289,6 +289,12 @@ void gen_exception_cause(DisasContext *dc, uint32_t cause)
 {
     TCGv_i32 pc = tcg_constant_i32(dc->pc);
     gen_helper_exception_cause(tcg_env, pc, tcg_constant_i32(cause));
+    /*
+     * The helper does not return, but some callers (gen_zero_check) emit it
+     * on only one runtime branch. Such callers still need the normal TB
+     * continuation on the other branch. Only these unconditional causes
+     * end translation here; other unconditional callers do so themselves.
+     */
     if (cause == ILLEGAL_INSTRUCTION_CAUSE ||
             cause == SYSCALL_CAUSE) {
         dc->base.is_jmp = DISAS_NORETURN;
