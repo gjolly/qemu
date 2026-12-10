@@ -158,6 +158,8 @@ typedef struct ESPTimgState {
 
     /* Property used to disable the watchdog from command line */
     bool wdt_disable;
+    /* S2 keeps the legacy LACT register hole before INT_* and RTCCALICFG2. */
+    bool legacy_register_layout;
 
     /* Per-machine clock frequencies (Hz) */
     uint32_t xtal_freq;

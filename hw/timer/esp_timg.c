@@ -498,9 +498,24 @@ static void esp_t0_config_update(ESPTimgState* s, ESPT0State* t0, uint32_t value
 /**
  * Functions related to the hardware registers
  */
+static hwaddr esp_timg_reg_offset(ESPTimgState *s, hwaddr addr)
+{
+    if (s->legacy_register_layout) {
+        if (addr >= 0x98 && addr <= 0xa8) {
+            return addr - 0x28;
+        }
+        if (addr >= 0x70 && addr < 0x98) {
+            /* Legacy LACT registers are not implemented. */
+            return HWADDR_MAX;
+        }
+    }
+    return addr;
+}
+
 static uint64_t esp_timg_read(void *opaque, hwaddr addr, unsigned int size)
 {
     ESPTimgState *s = ESP_TIMG(opaque);
+    addr = esp_timg_reg_offset(s, addr);
     ESPT0State   *t = &s->t0;
     ESPTimgClass *klass = ESP_TIMG_GET_CLASS(s);
     uint32_t      wdt_shift = R_TIMG_T0_INT_TIMG_WDT_RAW_SHIFT;
@@ -629,6 +644,7 @@ static void esp_timg_write(void *opaque, hwaddr addr,
                        uint64_t value, unsigned int size)
 {
     ESPTimgState *s = ESP_TIMG(opaque);
+    addr = esp_timg_reg_offset(s, addr);
     ESPT0State   *t = &s->t0;
     ESPTimgClass *klass = ESP_TIMG_GET_CLASS(s);
     uint32_t      wdt_mask = R_TIMG_T0_INT_TIMG_WDT_RAW_MASK;

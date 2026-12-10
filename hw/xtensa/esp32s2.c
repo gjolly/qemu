@@ -57,6 +57,7 @@
 #include "hw/ssi/esp32s2_spi.h"
 #include "hw/char/esp32s2_uart.h"
 #include "hw/gpio/esp32s2_gpio.h"
+#include "hw/timer/esp32s3_timg.h"
 
 #include "cpu_esp32s3.h"
 
@@ -137,6 +138,7 @@ typedef struct Esp32s2SocState {
     ESP32S2SpiState spi1;
     ESP32S2CacheState cache;
     ESP32S2EfuseState efuse;
+    ESP32S3TimgState timg[2];
 
     uint32_t requested_reset;
     bool cpu_stall_level;
@@ -452,6 +454,27 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
                                             ESP32S2_ETS_GPIO_INTR_SOURCE));
     }
 
+    /* Timer groups */
+    {
+        const hwaddr bases[] = { DR_REG_TIMERGROUP0_BASE, DR_REG_TIMERGROUP1_BASE };
+        const int irqs[] = {
+            ESP32S2_ETS_TG0_T0_LEVEL_INTR_SOURCE,
+            ESP32S2_ETS_TG1_T0_LEVEL_INTR_SOURCE,
+        };
+        for (int g = 0; g < 2; g++) {
+            ESP_TIMG(&s->timg[g])->legacy_register_layout = true;
+            sysbus_realize(SYS_BUS_DEVICE(&s->timg[g]), &error_fatal);
+            MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->timg[g]), 0);
+            memory_region_add_subregion_overlap(sys_mem, bases[g], mr, 0);
+            qdev_connect_gpio_out_named(DEVICE(&s->timg[g]), ESP32S3_T0_IRQ_INTERRUPT, 0,
+                                        qdev_get_gpio_in(intmatrix_dev, irqs[g]));
+            qdev_connect_gpio_out_named(DEVICE(&s->timg[g]), ESP32S3_T1_IRQ_INTERRUPT, 0,
+                                        qdev_get_gpio_in(intmatrix_dev, irqs[g] + 1));
+            qdev_connect_gpio_out_named(DEVICE(&s->timg[g]), ESP32S3_WDT_IRQ_INTERRUPT, 0,
+                                        qdev_get_gpio_in(intmatrix_dev, irqs[g] + 2));
+        }
+    }
+
     /* Unimplemented peripherals: they log their first access. */
     create_unimplemented_device("esp32s2.iomux", DR_REG_IO_MUX_BASE, 0x1000);
     create_unimplemented_device("esp32s2.rtcio", DR_REG_RTCIO_BASE, 0x400);
@@ -516,6 +539,8 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "spi1", &s->spi1, TYPE_ESP32S2_SPI);
     object_initialize_child(obj, "efuse", &s->efuse, TYPE_ESP32S2_EFUSE);
     object_initialize_child(obj, "gpio", &s->gpio, TYPE_ESP32S2_GPIO);
+    object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
+    object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);
 
     qdev_init_gpio_in_named(DEVICE(s), esp32s2_dig_reset, ESP32S3_RTC_DIG_RESET_GPIO, 1);
     qdev_init_gpio_in_named(DEVICE(s), esp32s2_cpu_reset, ESP32S3_RTC_CPU_RESET_GPIO, 1);

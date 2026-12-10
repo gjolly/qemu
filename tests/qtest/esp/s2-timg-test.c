@@ -8,6 +8,25 @@
 #include "qemu/osdep.h"
 #include "esp-qtest.h"
 
+static void test_s2_calibration(void)
+{
+    QTestState *qts = qtest_init("-machine esp32s2");
+
+    /* IDF stops a cycling calibration by setting a short timeout. */
+    qtest_writel(qts, 0x3f41f0a8, 1 << 7);
+    g_assert_cmphex(qtest_readl(qts, 0x3f41f0a8) & 1, ==, 1);
+    qtest_writel(qts, 0x3f41f068, (100 << 16) | (1U << 31));
+    g_assert_cmphex(qtest_readl(qts, 0x3f41f068) & (1 << 15), !=, 0);
+    g_assert_cmphex(qtest_readl(qts, 0x3f41f06c) >> 7, >, 0);
+
+    qtest_writel(qts, 0x3f41f098, 7);
+    g_assert_cmphex(qtest_readl(qts, 0x3f41f098), ==, 7);
+    /* The old LACT hole must not alias INT_ENA. */
+    qtest_writel(qts, 0x3f41f070, 0);
+    g_assert_cmphex(qtest_readl(qts, 0x3f41f098), ==, 7);
+    qtest_quit(qts);
+}
+
 static void test_s2_uart_and_irq_sources(void)
 {
     const uint32_t uart_bases[2] = { 0x3f400000, 0x3f410000 };
@@ -57,6 +76,7 @@ static void test_s2_uart_and_irq_sources(void)
 static void register_s2_timg_tests(void)
 {
     if (qtest_has_machine("esp32s2")) {
+        qtest_add_func("/esp/timg/esp32s2/calibration", test_s2_calibration);
         qtest_add_func("/esp/timg/esp32s2/uart-and-irq-sources",
                        test_s2_uart_and_irq_sources);
     }
