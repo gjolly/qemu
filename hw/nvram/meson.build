@@ -17,6 +17,7 @@ system_ss.add(when: 'CONFIG_RISCV_ESP32C6', if_true: files('esp32c3_efuse.c', 'e
 system_ss.add(when: 'CONFIG_RISCV_ESP32P4', if_true: files('esp32c3_efuse.c', 'esp32p4_efuse.c', 'esp_efuse.c'))
 system_ss.add(when: 'CONFIG_RISCV_ESP32H2', if_true: files('esp32c3_efuse.c', 'esp32h2_efuse.c', 'esp_efuse.c'))
 system_ss.add(when: 'CONFIG_XTENSA_ESP32S3', if_true: files('esp32s3_efuse.c', 'esp_efuse.c'))
+system_ss.add(when: 'CONFIG_XTENSA_ESP32S2', if_true: files('esp32s2_efuse.c', 'esp_efuse.c'))
 system_ss.add(when: 'CONFIG_XLNX_EFUSE_CRC', if_true: files('xlnx-efuse-crc.c'))
 system_ss.add(when: 'CONFIG_XLNX_EFUSE', if_true: files('xlnx-efuse.c'))
 system_ss.add(when: 'CONFIG_XLNX_EFUSE_VERSAL', if_true: files(

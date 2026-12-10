@@ -188,6 +188,7 @@ struct ESPEfuseRegs {
     uint32_t int_clr;
     uint32_t dac_conf;
     uint32_t rd_tim_conf;
+    uint32_t wr_tim_conf0;
     uint32_t wr_tim_conf1;
     uint32_t wr_tim_conf2;
     uint32_t dbg_erase_all;
@@ -222,6 +223,7 @@ typedef struct ESPEfuseClass {
     uint32_t (*get_dis_download_man_encrypt)(ESPEfuseState *s);
     bool     (*get_key)(ESPEfuseState *s, EfuseBlocksIdx efuse_block_num, uint8_t* efuse_key);
     uint32_t (*get_key_purpose)(ESPEfuseState *s, EfuseBlocksIdx efuse_block_num);
+    void     (*get_block0_protected_mask)(uint32_t wr_dis, uint32_t *block0_mask);
 } ESPEfuseClass;
 
 
@@ -281,6 +283,8 @@ REG32(EFUSE_INT_CLR, 0x01E4)
 REG32(EFUSE_DAC_CONF, 0x01E8)
 
 REG32(EFUSE_RD_TIM_CONF, 0x01EC)
+
+REG32(EFUSE_WR_TIM_CONF0, 0x01F0)
 
 REG32(EFUSE_WR_TIM_CONF1, 0x01F4)
 

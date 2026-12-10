@@ -52,6 +52,7 @@
 #include "hw/misc/esp32s2_reg.h"
 #include "hw/misc/esp32s2_rtc_cntl.h"
 #include "hw/misc/esp32s2_cache.h"
+#include "hw/nvram/esp32s2_efuse.h"
 #include "hw/xtensa/esp32s2_intc.h"
 #include "hw/ssi/esp32s2_spi.h"
 #include "hw/char/esp32s2_uart.h"
@@ -135,6 +136,7 @@ typedef struct Esp32s2SocState {
 
     ESP32S2SpiState spi1;
     ESP32S2CacheState cache;
+    ESP32S2EfuseState efuse;
 
     uint32_t requested_reset;
     bool cpu_stall_level;
@@ -430,6 +432,16 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
         memory_region_add_subregion_overlap(sys_mem, DR_REG_SPI0_BASE, mr_alias, 0);
     }
 
+    /* eFuses */
+    {
+        sysbus_realize(SYS_BUS_DEVICE(&s->efuse), &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->efuse), 0);
+        memory_region_add_subregion_overlap(sys_mem, DR_REG_EFUSE_BASE, mr, 0);
+        sysbus_connect_irq(SYS_BUS_DEVICE(&s->efuse), 0,
+                           qdev_get_gpio_in(intmatrix_dev,
+                                            ESP32S2_ETS_EFUSE_INTR_SOURCE));
+    }
+
     /* GPIO */
     {
         sysbus_realize(SYS_BUS_DEVICE(&s->gpio), &error_fatal);
@@ -502,6 +514,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "rtc_cntl", &s->rtc_cntl, TYPE_ESP32S2_RTC_CNTL);
     object_initialize_child(obj, "cache", &s->cache, TYPE_ESP32S2_CACHE);
     object_initialize_child(obj, "spi1", &s->spi1, TYPE_ESP32S2_SPI);
+    object_initialize_child(obj, "efuse", &s->efuse, TYPE_ESP32S2_EFUSE);
     object_initialize_child(obj, "gpio", &s->gpio, TYPE_ESP32S2_GPIO);
 
     qdev_init_gpio_in_named(DEVICE(s), esp32s2_dig_reset, ESP32S3_RTC_DIG_RESET_GPIO, 1);

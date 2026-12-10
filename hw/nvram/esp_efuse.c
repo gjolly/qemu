@@ -224,7 +224,8 @@ static bool esp_efuse_write_to_blk(ESPEfuseState *s, const int block)
     } else {
         /* BLOCK0 protection is done on a bit granularity, so for each word that composes it
          * get mask where 1 represents a protected bit, and 0 represents an unprotected bit */
-        esp_efuse_get_block0_protected_mask(s->efuses.blocks.rd_wr_dis, block_mask);
+        ESPEfuseClass *efuse_class = ESP_EFUSE_GET_CLASS(s);
+        efuse_class->get_block0_protected_mask(s->efuses.blocks.rd_wr_dis, block_mask);
     }
 
     if (!protected) {
@@ -238,14 +239,16 @@ static bool esp_efuse_write_to_blk(ESPEfuseState *s, const int block)
 
         /* Generate the actual data to write to the file. Indeed, the programmed bits (1) shall
          * NOT be programmed to 0 as on real hardware an efuse cannot be reverted.
-         * To do so, OR the content to burn with the existing content so that the 1s are never erased. */
-        uint32_t *efuses = (uint32_t*) &s->efuses.blocks;
+         * To do so, OR the content to burn with the existing content so that the 1s are never erased.
+         * Use efuses_internal so RD_DIS-masked blocks do not lose previously burned bits. */
+        uint32_t *efuses = (uint32_t*) &s->efuses_internal.blocks;
         uint32_t *new_data = s->efuses.pgm_data;
-        uint32_t real_data[ESP_EFUSE_PGM_DATA_COUNT];
+        uint32_t real_data[ESP_EFUSE_PGM_DATA_COUNT] = { 0 };
+        const int words = size / sizeof(uint32_t);
 
-        for (int i = 0; i < ESP_EFUSE_PGM_DATA_COUNT; i++) {
+        for (int i = 0; i < words; i++) {
             /* Offset of pgm_data is 0, let's use efuses[i] to retrieve the data.
-             * efuses[i] represents the new value, efuses[offset_in_struct + i] represents the old value,
+             * new_data[i] represents the new value, efuses[offset_in_struct + i] represents the old value,
              * block_mask represents the protection, with 1 marking a bit as protected.
              * As such, the final result of an efuse value is:
              * Y = old_value | (~block_mask & new_value) */
@@ -365,6 +368,8 @@ static uint64_t esp_efuse_read(void *opaque, hwaddr addr, unsigned int size)
             return s->efuses.dac_conf;
         case A_EFUSE_RD_TIM_CONF:
             return s->efuses.rd_tim_conf;
+        case A_EFUSE_WR_TIM_CONF0:
+            return s->efuses.wr_tim_conf0;
         case A_EFUSE_WR_TIM_CONF1:
             return s->efuses.wr_tim_conf1;
         case A_EFUSE_WR_TIM_CONF2:
@@ -456,6 +461,7 @@ static void esp_efuse_write(void *opaque, hwaddr addr,
 #endif
                 const uint32_t fuse_size = sizeof(ESPEfuseBlocks);
                 memset(&s->efuses.blocks, 0, fuse_size);
+                memset(&s->efuses_internal.blocks, 0, fuse_size);
 
                 if (s->blk) {
                     int ret = blk_pwrite(s->blk, 0, fuse_size, &s->efuses.blocks, 0);
@@ -481,6 +487,9 @@ static void esp_efuse_write(void *opaque, hwaddr addr,
             return;
         case A_EFUSE_RD_TIM_CONF:
             s->efuses.rd_tim_conf = value;
+            return;
+        case A_EFUSE_WR_TIM_CONF0:
+            s->efuses.wr_tim_conf0 = value;
             return;
         case A_EFUSE_WR_TIM_CONF1:
             s->efuses.wr_tim_conf1 = value;
@@ -649,6 +658,7 @@ static void esp_efuse_class_init(ObjectClass *klass, void *data)
     esp_efuse->get_dis_download_man_encrypt = virt_efuse_dis_download_manual_encrypt;
     esp_efuse->get_key_purpose = virt_efuse_get_key_purpose;
     esp_efuse->get_key = virt_efuse_get_key;
+    esp_efuse->get_block0_protected_mask = esp_efuse_get_block0_protected_mask;
 }
 
 static const TypeInfo esp_efuse_info = {
