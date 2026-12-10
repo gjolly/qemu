@@ -54,6 +54,8 @@
 #include "hw/misc/esp32s2_cache.h"
 #include "hw/nvram/esp32s2_efuse.h"
 #include "hw/misc/esp32s3_rng.h"
+#include "hw/dma/esp32s2_crypto_dma.h"
+#include "hw/misc/esp32s2_aes.h"
 #include "hw/misc/esp32s3_sha.h"
 #include "hw/xtensa/esp32s2_intc.h"
 #include "hw/ssi/esp32s2_spi.h"
@@ -130,6 +132,8 @@ typedef struct Esp32s2SocState {
     ESP32S2UARTState uart[ESP32S2_UART_COUNT];
     ESP32S2GPIOState gpio;
     Esp32s3RngState rng;
+    ESP32S2CryptoDmaState crypto_dma;
+    ESP32S2AesState aes;
     ESP32S3ShaState sha;
 
     Esp32s2RtcCntlState rtc_cntl;
@@ -469,11 +473,39 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
         esp32s2_soc_add_periph_device(sys_mem, &s->rng, 0x60035110);
     }
 
+    /* CRYPTO_DMA (0x6003F000 / 0x3F43F000) shared by AES and SHA */
+    {
+        object_property_set_link(OBJECT(&s->crypto_dma), "soc_mr", OBJECT(sys_mem),
+                                 &error_abort);
+        sysbus_realize(SYS_BUS_DEVICE(&s->crypto_dma), &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->crypto_dma), 0);
+        memory_region_add_subregion(&s->periph_mem, 0x3f000, mr);
+        MemoryRegion *dma_ahb = g_new(MemoryRegion, 1);
+        memory_region_init_alias(dma_ahb, OBJECT(s), "esp32s2.crypto-dma-ahb",
+                                 mr, 0, ESP32S2_CRYPTO_DMA_REGS_SIZE);
+        memory_region_add_subregion_overlap(sys_mem, 0x3f43f000, dma_ahb, 0);
+    }
+
+    /* AES accelerator (0x6003A000 / 0x3F43A000) with GCM and CRYPTO_DMA */
+    {
+        s->aes.parent.gdma = ESP_GDMA(&s->crypto_dma);
+        qdev_realize(DEVICE(&s->aes), &s->periph_bus, &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->aes), 0);
+        memory_region_add_subregion(&s->periph_mem, 0x3a000, mr);
+        MemoryRegion *aes_ahb = g_new(MemoryRegion, 1);
+        memory_region_init_alias(aes_ahb, OBJECT(s), "esp32s2.aes-ahb",
+                                 mr, 0, ESP_AES_REGS_SIZE);
+        memory_region_add_subregion_overlap(sys_mem, 0x3f43a000, aes_ahb, 0);
+        sysbus_connect_irq(SYS_BUS_DEVICE(&s->aes), 0,
+                           qdev_get_gpio_in(intmatrix_dev, ESP32S2_ETS_AES_INTR_SOURCE));
+    }
+
     /*
      * S2 and S3 share the SHA register layout (PIO + DMA).
      * Map both the 0x6003B000 peripheral window and its 0x3F43B000 AHB alias.
      */
     {
+        s->sha.parent.gdma = ESP_GDMA(&s->crypto_dma);
         qdev_realize(DEVICE(&s->sha), &s->periph_bus, &error_fatal);
         MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->sha), 0);
         memory_region_add_subregion(&s->periph_mem, 0x3b000, mr);
@@ -601,6 +633,8 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "efuse", &s->efuse, TYPE_ESP32S2_EFUSE);
     object_initialize_child(obj, "gpio", &s->gpio, TYPE_ESP32S2_GPIO);
     object_initialize_child(obj, "rng", &s->rng, TYPE_ESP32S3_RNG);
+    object_initialize_child(obj, "crypto_dma", &s->crypto_dma, TYPE_ESP32S2_CRYPTO_DMA);
+    object_initialize_child(obj, "aes", &s->aes, TYPE_ESP32S2_AES);
     object_initialize_child(obj, "sha", &s->sha, TYPE_ESP32S3_SHA);
     object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);

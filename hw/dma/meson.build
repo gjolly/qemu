@@ -23,4 +23,5 @@ system_ss.add(when: 'CONFIG_RISCV_ESP32H2', if_true: files('esp_gdma.c', 'esp32c
 system_ss.add(when: 'CONFIG_RISCV_ESP32C5', if_true: files('esp_ahb_gdma.c'))
 system_ss.add(when: 'CONFIG_RISCV_ESP32C61', if_true: files('esp_ahb_gdma.c'))
 system_ss.add(when: 'CONFIG_RISCV_ESP32H4', if_true: files('esp_ahb_gdma.c'))
+system_ss.add(when: 'CONFIG_XTENSA_ESP32S2', if_true: files('esp_gdma.c', 'esp32s2_crypto_dma.c'))
 system_ss.add(when: 'CONFIG_XTENSA_ESP32S3', if_true: files('esp_gdma.c', 'esp32s3_gdma.c'))
