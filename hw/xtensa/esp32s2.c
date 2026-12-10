@@ -60,6 +60,7 @@
 #include "hw/char/esp32s2_uart.h"
 #include "hw/gpio/esp32s2_gpio.h"
 #include "hw/timer/esp32s3_timg.h"
+#include "hw/timer/esp32s2_systimer.h"
 
 #include "cpu_esp32s3.h"
 
@@ -143,6 +144,7 @@ typedef struct Esp32s2SocState {
     ESP32S2CacheState cache;
     ESP32S2EfuseState efuse;
     ESP32S3TimgState timg[2];
+    ESP32S2SysTimerState systimer;
 
     uint32_t requested_reset;
     bool cpu_stall_level;
@@ -502,6 +504,18 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
         }
     }
 
+    /* System timer */
+    {
+        sysbus_realize(SYS_BUS_DEVICE(&s->systimer), &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->systimer), 0);
+        memory_region_add_subregion_overlap(sys_mem, DR_REG_SYSTIMER_BASE, mr, 0);
+        for (int i = 0; i < ESP32S2_SYSTIMER_IRQ_COUNT; i++) {
+            sysbus_connect_irq(SYS_BUS_DEVICE(&s->systimer), i,
+                               qdev_get_gpio_in(intmatrix_dev,
+                                                ESP32S2_ETS_SYSTIMER_TARGET0_INTR_SOURCE + i));
+        }
+    }
+
     /* Unimplemented peripherals: they log their first access. */
     create_unimplemented_device("esp32s2.iomux", DR_REG_IO_MUX_BASE, 0x1000);
     create_unimplemented_device("esp32s2.rtcio", DR_REG_RTCIO_BASE, 0x400);
@@ -570,6 +584,7 @@ static void esp32s2_soc_init(Object *obj)
     object_initialize_child(obj, "sha", &s->sha, TYPE_ESP32S3_SHA);
     object_initialize_child(obj, "timg0", &s->timg[0], TYPE_ESP32S3_TIMG);
     object_initialize_child(obj, "timg1", &s->timg[1], TYPE_ESP32S3_TIMG);
+    object_initialize_child(obj, "systimer", &s->systimer, TYPE_ESP32S2_SYSTIMER);
 
     qdev_init_gpio_in_named(DEVICE(s), esp32s2_dig_reset, ESP32S3_RTC_DIG_RESET_GPIO, 1);
     qdev_init_gpio_in_named(DEVICE(s), esp32s2_cpu_reset, ESP32S3_RTC_CPU_RESET_GPIO, 1);
