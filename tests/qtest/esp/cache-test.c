@@ -65,6 +65,26 @@ static void test_s2_flash_mmu(void)
     unlink(path);
 }
 
+static void test_s2_from_cpu_intr(void)
+{
+    const uint32_t dport_from_cpu0 = 0x3f4c0058;
+    const uint32_t intmatrix_status0 = 0x3f4c217c;
+    QTestState *qts = qtest_init("-machine esp32s2");
+
+    for (unsigned i = 0; i < 4; i++) {
+        uint32_t reg = dport_from_cpu0 + i * 4;
+        uint32_t bit = 1u << (28 + i);
+
+        g_assert_cmphex(qtest_readl(qts, intmatrix_status0) & bit, ==, 0);
+        qtest_writel(qts, reg, 1);
+        g_assert_cmphex(qtest_readl(qts, intmatrix_status0) & bit, ==, bit);
+        qtest_writel(qts, reg, 0);
+        g_assert_cmphex(qtest_readl(qts, intmatrix_status0) & bit, ==, 0);
+    }
+
+    qtest_quit(qts);
+}
+
 static void test_s2_cpu_clock_conf(void)
 {
     const uint32_t dport_cpu_per_conf = 0x3f4c0018;
@@ -112,6 +132,7 @@ static void register_cache_tests(void)
 {
     if (qtest_has_machine("esp32s2")) {
         qtest_add_func("/esp/cache/esp32s2/flash-mmu", test_s2_flash_mmu);
+        qtest_add_func("/esp/cache/esp32s2/from-cpu-intr", test_s2_from_cpu_intr);
         qtest_add_func("/esp/cache/esp32s2/cpu-clock-conf", test_s2_cpu_clock_conf);
     }
 }

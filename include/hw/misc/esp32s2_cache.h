@@ -119,7 +119,13 @@ REG32(EXTMEM_ICACHE_PRELOAD_SIZE, 0x068)
 REG32(DPORT_CPU_PER_CONF, 0x018)
 REG32(DPORT_PERIP_CLK_EN0, 0x040)
 REG32(DPORT_PERIP_CLK_EN1, 0x044)
+REG32(DPORT_CPU_INTR_FROM_CPU_0, 0x058)
+REG32(DPORT_CPU_INTR_FROM_CPU_1, 0x05C)
+REG32(DPORT_CPU_INTR_FROM_CPU_2, 0x060)
+REG32(DPORT_CPU_INTR_FROM_CPU_3, 0x064)
 REG32(DPORT_SYSCLK_CONF, 0x08C)
+
+#define ESP32S2_CPU_INTR_COUNT 4
 
 typedef struct ESP32S2CacheState ESP32S2CacheState;
 
@@ -156,6 +162,7 @@ struct ESP32S2CacheState {
     AddressSpace unassigned_as;
 
     uint32_t regs[ESP32S2_DPORT_IO_SIZE / sizeof(uint32_t)];
+    qemu_irq cpu_irqs[ESP32S2_CPU_INTR_COUNT];
     qemu_irq clk_update_irq;
     /* EXTMEM: cache control and the MMU tables; 0x1000..0x1800 is registers */
     uint32_t extmem_regs[ESP32S2_EXTMEM_IO_SIZE / sizeof(uint32_t)];

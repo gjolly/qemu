@@ -376,6 +376,11 @@ static void esp32s2_soc_realize(DeviceState *dev, Error **errp)
      */
     {
         sysbus_realize(SYS_BUS_DEVICE(&s->cache), &error_fatal);
+        for (int i = 0; i < ESP32S2_CPU_INTR_COUNT; i++) {
+            sysbus_connect_irq(SYS_BUS_DEVICE(&s->cache), i,
+                               qdev_get_gpio_in(DEVICE(&s->intmatrix),
+                                                ESP32S2_ETS_FROM_CPU_INTR0_SOURCE + i));
+        }
         qdev_connect_gpio_out_named(DEVICE(&s->cache), "clk-update", 0,
                                     qdev_get_gpio_in_named(DEVICE(s),
                                                            ESP32S3_RTC_CLK_UPDATE_GPIO, 0));

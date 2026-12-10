@@ -122,6 +122,14 @@ static void esp32s2_cache_write(void *opaque, hwaddr addr, uint64_t value,
     case A_DPORT_SYSCLK_CONF:
         qemu_irq_pulse(s->clk_update_irq);
         break;
+    case A_DPORT_CPU_INTR_FROM_CPU_0:
+    case A_DPORT_CPU_INTR_FROM_CPU_1:
+    case A_DPORT_CPU_INTR_FROM_CPU_2:
+    case A_DPORT_CPU_INTR_FROM_CPU_3: {
+        unsigned int idx = (addr - A_DPORT_CPU_INTR_FROM_CPU_0) / sizeof(uint32_t);
+        qemu_set_irq(s->cpu_irqs[idx], (value & 1) ? 1 : 0);
+        break;
+    }
     default:
         break;
     }
@@ -406,6 +414,10 @@ static void esp32s2_cache_reset_hold(Object *obj, ResetType type)
     s->icache_enable = false;
     s->dcache_enable = false;
 
+    for (i = 0; i < ESP32S2_CPU_INTR_COUNT; i++) {
+        qemu_irq_lower(s->cpu_irqs[i]);
+    }
+
     /* On reset every MMU entry is invalid, as on the ESP32 */
     for (i = 0; i < ESP32S2_MMU_ENTRY_COUNT; i++) {
         s->extmem_regs[(ESP32S2_PRO_IMMU_OFFSET >> 2) + i] =
@@ -444,6 +456,9 @@ static void esp32s2_cache_init(Object *obj)
                           TYPE_ESP32S2_CACHE, ESP32S2_DPORT_IO_SIZE);
     sysbus_init_mmio(sbd, &s->iomem);
 
+    for (int i = 0; i < ESP32S2_CPU_INTR_COUNT; i++) {
+        sysbus_init_irq(sbd, &s->cpu_irqs[i]);
+    }
     qdev_init_gpio_out_named(DEVICE(obj), &s->clk_update_irq, "clk-update", 1);
 
     /* The flash cache controllers and MMU tables live at 0x61800000 */
