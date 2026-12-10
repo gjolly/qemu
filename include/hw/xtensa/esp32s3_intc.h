@@ -21,7 +21,11 @@
 #include "qemu/bitmap.h"
 #include "target/xtensa/cpu.h"
 #include "target/xtensa/cpu-qom.h"
-#include "hw/misc/esp32s3_reg.h"
+
+/* Same default as esp32s3_reg.h, without pulling in its base addresses. */
+#ifndef ESP32S3_CPU_COUNT
+#define ESP32S3_CPU_COUNT 2
+#endif
 
 
 typedef enum {

@@ -13,7 +13,20 @@
 #include "hw/hw.h"
 #include "hw/sysbus.h"
 #include "hw/registerfields.h"
-#include "hw/misc/esp32s3_reg.h"
+
+/*
+ * Only the base addresses that are specific to a chip live in the
+ * esp32<id>_reg.h headers; the S3 ones are not included here so that this
+ * header can be reused by another chip's model without silently bringing in
+ * S3 addresses (DR_REG_EXTMEM_BASE in particular, which the S2 model uses
+ * from its own header).
+ */
+#ifndef ESP32S3_CPU_COUNT
+#define ESP32S3_CPU_COUNT 2
+#endif
+#ifndef ESP32S3_RTC_CNTL_SCRATCH_REG_COUNT
+#define ESP32S3_RTC_CNTL_SCRATCH_REG_COUNT 8
+#endif
 
 #define TYPE_ESP32S3_RTC_CNTL "misc.esp32s3.rtc_cntl"
 #define ESP32S3_RTC_CNTL(obj) OBJECT_CHECK(Esp32s3RtcCntlState, (obj), TYPE_ESP32S3_RTC_CNTL)

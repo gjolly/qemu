@@ -30,6 +30,7 @@
 
 #include "hw/misc/esp32s3_rtc_cntl.h"
 #include "hw/xtensa/esp32s3_intc.h"
+#include "hw/misc/esp32s3_reg.h"
 
 #include "hw/sd/dwc_sdmmc.h"
 #include "hw/misc/ssi_psram.h"
